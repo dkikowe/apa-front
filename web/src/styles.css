@@ -967,6 +967,52 @@ td small {
   gap: 12px;
   padding: 22px;
 }
+
+.participant-count {
+  margin: 0;
+  padding: 1rem 1.25rem 0;
+  font-size: 1.125rem;
+}
+
+.participant-distribution {
+  padding: 0.75rem 1.25rem;
+}
+
+.participant-distribution summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.participant-distribution-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.participant-distribution-grid article {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  min-width: 0;
+}
+
+.participant-distribution-grid h3,
+.participant-distribution-grid p,
+.participant-distribution-grid dl,
+.participant-distribution-grid dd {
+  margin: 0;
+}
+
+.participant-distribution-grid dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.participant-distribution-grid dd {
+  font-variant-numeric: tabular-nums;
+}
 .search-input {
   border: 1px solid #dfe4e8;
   border-radius: 8px;

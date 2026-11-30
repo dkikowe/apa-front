@@ -123,7 +123,8 @@ export function MemberTable({
                   </span>
                   <span>
                     <strong>
-                      {p.registrationNumber != null && `№ ${p.registrationNumber} · `}
+                      {p.registrationNumber != null &&
+                        `№ ${p.registrationNumber} · `}
                       {[p.lastName, p.firstName].filter(Boolean).join(" ") ||
                         "Аты-жөні көрсетілмеген"}
                     </strong>
@@ -226,13 +227,38 @@ export function Participants({ membership = false }: { membership?: boolean }) {
     [page, setPage] = useState(1),
     [adding, setAdding] = useState(false),
     [importing, setImporting] = useState(false),
+    [showDistribution, setShowDistribution] = useState(false),
     [showFilters, setShowFilters] = useState(true);
   const search = useDebounce(filters.q);
   const query = useQuery({
     queryKey: ["members", { ...filters, q: search, page }],
     queryFn: () => api("/participants?" + qs({ ...filters, q: search, page })),
   });
+  const scoped = Boolean(
+    search.trim() ||
+    filters.region ||
+    filters.age ||
+    filters.status ||
+    filters.archived === "true",
+  );
+  const distribution = useQuery({
+    queryKey: ["members", "distribution"],
+    queryFn: () =>
+      api("/participants/distribution") as Promise<{
+        total: number;
+        rows: {
+          region: string;
+          ages: number[];
+          unknownAge: number;
+          total: number;
+        }[];
+      }>,
+    enabled: !membership,
+  });
+  const total =
+    distribution.data?.total ?? (scoped ? undefined : query.data?.total);
   const update = (f: FilterState) => {
+    if (f.region && f.region !== filters.region) setShowDistribution(true);
     setFilters(f);
     setPage(1);
   };
@@ -269,6 +295,17 @@ export function Participants({ membership = false }: { membership?: boolean }) {
         </div>
       )}
       <section className="panel">
+        {!membership && typeof total === "number" && (
+          <p className="participant-count" role="status">
+            Барлығы <strong>{total.toLocaleString("kk-KZ")} адам</strong>
+            {scoped && typeof query.data?.total === "number" && (
+              <span>
+                {" "}
+                · Сүзгі бойынша {query.data.total.toLocaleString("kk-KZ")} адам
+              </span>
+            )}
+          </p>
+        )}
         <div className="list-toolbar">
           <div className="search-input">
             <Search size={20} />
@@ -350,16 +387,50 @@ export function Participants({ membership = false }: { membership?: boolean }) {
             </div>
           </div>
         )}
+        {!membership && distribution.data?.rows && (
+          <details
+            className="participant-distribution"
+            open={showDistribution}
+            onToggle={(event) => setShowDistribution(event.currentTarget.open)}
+          >
+            <summary>Аймақ пен жас бойынша</summary>
+            <div className="participant-distribution-grid">
+              {distribution.data.rows
+                .filter(
+                  (row) => !filters.region || row.region === filters.region,
+                )
+                .map(({ region, ages, unknownAge, total }) => (
+                  <article key={region}>
+                    <h3>{regionLabel(region) || "Аймағы көрсетілмеген"}</h3>
+                    <p>
+                      <strong>{total}</strong> адам
+                    </p>
+                    <dl>
+                      {AGE_LABELS.map((label, index) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{ages[index]}</dd>
+                        </div>
+                      ))}
+                      {unknownAge > 0 && (
+                        <div>
+                          <dt>Жасы көрсетілмеген</dt>
+                          <dd>{unknownAge}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </article>
+                ))}
+            </div>
+          </details>
+        )}
         {query.isLoading ? (
           <Loading />
         ) : query.isError ? (
           <ErrorBox error={query.error} retry={() => void query.refetch()} />
         ) : query.data?.items.length ? (
           <>
-            <MemberTable
-              items={query.data.items}
-              year={filters.year}
-            />
+            <MemberTable items={query.data.items} year={filters.year} />
             <Pagination
               page={page}
               total={query.data.total}
