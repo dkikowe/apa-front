@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { send } from "../api";
+import { ApiError, send } from "../api";
+import { DuplicateNotice, type DuplicateDetails } from "./DuplicateNotice";
 import { Field } from "./common";
 import { Button } from "./ui/button";
 export function ReceiptTextInput({
@@ -23,9 +24,11 @@ export function ReceiptTextInput({
   callbacks.current = { onFields, onReading, onBlocked, onClear };
   const [text, setText] = useState(initialText),
     [busy, setBusy] = useState(false),
+    [duplicate, setDuplicate] = useState<DuplicateDetails | null>(null),
     [message, setMessage] = useState("");
   function changeText(value: string) {
     setText(value);
+    setDuplicate(null);
     setMessage("");
     callbacks.current.onBlocked(!!value.trim() && value !== initialText);
     if (!value.trim()) callbacks.current.onClear();
@@ -34,6 +37,7 @@ export function ReceiptTextInput({
     if (!value.trim() || busy || disabled) return;
     setBusy(true);
     callbacks.current.onReading(true);
+    setDuplicate(null);
     setMessage("");
     try {
       const { fields } = await send("/receipts/recognize-text", {
@@ -49,7 +53,8 @@ export function ReceiptTextInput({
       );
     } catch (e) {
       callbacks.current.onBlocked(true);
-      setMessage((e as Error).message);
+      if (e instanceof ApiError && e.status === 409) setDuplicate(e.details);
+      else setMessage((e as Error).message);
     } finally {
       setBusy(false);
       callbacks.current.onReading(false);
@@ -93,14 +98,18 @@ export function ReceiptTextInput({
           </Button>
         </>
       )}
-      <p className="small-note" role="status">
-        {busy
-          ? "Чек оқылуда…"
-          : message ||
-            (text.trim() && text !== initialText
-              ? "«Мәтінді оқу» батырмасын басыңыз."
-              : "")}
-      </p>
+      {duplicate ? (
+        <DuplicateNotice details={duplicate} />
+      ) : (
+        <p className="small-note" role="status">
+          {busy
+            ? "Чек оқылуда…"
+            : message ||
+              (text.trim() && text !== initialText
+                ? "«Мәтінді оқу» батырмасын басыңыз."
+                : "")}
+        </p>
+      )}
     </div>
   );
 }

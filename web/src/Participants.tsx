@@ -478,6 +478,7 @@ function paymentCategoryKey(payment: {
 
 function ParticipantProfile({ id }: { id?: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [year, setYear] = useState(
     Number(new URLSearchParams(location.search).get("year")) ||
       defaultFilters.year,
@@ -499,6 +500,12 @@ function ParticipantProfile({ id }: { id?: string }) {
     queryKey: ["participant", id, year],
     queryFn: () => api(`/participants/${id}?year=${year}`),
   });
+  useEffect(() => {
+    if (query.data && location.hash.startsWith("#payment-"))
+      document
+        .getElementById(location.hash.slice(1))
+        ?.scrollIntoView?.({ block: "center" });
+  }, [location.hash, query.data]);
   if (query.isLoading) return <Loading />;
   if (query.isError) return <ErrorBox error={query.error} />;
   const p = query.data;
@@ -896,6 +903,7 @@ function ParticipantProfile({ id }: { id?: string }) {
                   <tr
                     role="row"
                     key={pay._id}
+                    id={`payment-${pay._id}`}
                     className={pay.voidedAt ? "voided" : ""}
                   >
                     <td role="cell" data-label="Төлем күні мен уақыты">

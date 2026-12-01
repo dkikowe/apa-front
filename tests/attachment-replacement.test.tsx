@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { ParticipantForm, PaymentForm } from "../web/src/components/forms";
 import { ParticipantDetail } from "../web/src/Participants";
-import { api, send, queryClient } from "../web/src/api";
+import { ApiError, api, send, queryClient } from "../web/src/api";
 
 vi.mock("../web/src/api", async (load) => ({
   ...(await load<typeof import("../web/src/api")>()),
@@ -168,13 +168,23 @@ it.each([
 
 it("blocks duplicate pasted text and cancels without registering a payment", async () => {
   const close = vi.fn();
-  vi.mocked(send).mockRejectedValueOnce(new Error("Бұл чек бұрын тіркелген."));
+  vi.mocked(send).mockRejectedValueOnce(
+    new ApiError("Бұл чек бұрын тіркелген.", 409, {
+      message: "Бұл чек бұрын тіркелген.",
+      participantId: "previous",
+      participantName: "Сынақ Үлгі Сынаққызы",
+      paymentId: "saved-payment",
+      paymentYear: 2025,
+    }),
+  );
   await mount(
     <PaymentForm participant={{ _id: "member" }} year={2026} onClose={close} />,
   );
   await typeValue(textBox(), forwardedReceipt.text, "insertFromPaste");
-  expect(document.querySelector('[role="status"]')?.textContent).toBe(
-    "Бұл чек бұрын тіркелген.",
+  const notice = document.querySelector(".duplicate-warning")!;
+  expect(notice.textContent).toContain("Сынақ Үлгі Сынаққызы");
+  expect(notice.querySelector("a")?.getAttribute("href")).toBe(
+    "/participants/previous?year=2025#payment-saved-payment",
   );
   expect(button("Төлемді сақтау").disabled).toBe(true);
   await act(async () => button("Бас тарту").click());

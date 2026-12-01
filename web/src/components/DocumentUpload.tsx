@@ -198,10 +198,11 @@ export function DocumentUpload({
                           !current.fields.sex
                         ? "Құжат оқылды. Жынысы туралы мәлімет табылмады."
                         : "Құжат оқылды. Төмендегі мәліметтерді тексеріңіз."
-                    : current?.status === "failed" ||
-                        current?.status === "duplicate"
-                      ? current.error
-                      : "PDF, JPG немесе PNG · 15 МБ-қа дейін"}
+                    : current?.status === "duplicate"
+                      ? ""
+                      : current?.status === "failed"
+                        ? current.error
+                        : "PDF, JPG немесе PNG · 15 МБ-қа дейін"}
         </p>
         <input
           ref={input}
@@ -251,10 +252,10 @@ export function DocumentUpload({
               selectDocument(result.id, originalFields);
             } catch (e) {
               if (!active.current) return;
-              setError((e as Error).message);
               setRejectedReplacement(!!id);
               if (e instanceof ApiError && e.status === 409)
                 setUploadConflict(e.details);
+              else setError((e as Error).message);
             } finally {
               if (active.current) setUploading(false);
             }

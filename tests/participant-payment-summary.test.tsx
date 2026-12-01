@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { money, participantSchema } from "../shared/domain";
 import { ParticipantDetail } from "../web/src/Participants";
 
@@ -26,7 +26,6 @@ const payments = [
 ].map((p, i) => ({ ...p, _id: String(i), paymentDate: `${p.year}-01-01` }));
 
 function renderProfile(year: number) {
-  vi.stubGlobal("location", { search: `?year=${year}` });
   const client = new QueryClient();
   client.setQueryData(["participant", "test", year], {
     _id: "test",
@@ -45,7 +44,7 @@ function renderProfile(year: number) {
   });
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/participants/test"]}>
+      <MemoryRouter initialEntries={[`/participants/test?year=${year}`]}>
         <Routes>
           <Route path="/participants/:id" element={<ParticipantDetail />} />
         </Routes>
@@ -58,8 +57,6 @@ function renderProfile(year: number) {
     .split('aria-labelledby="paid-summary-title"')[1]
     .split("</section>")[0];
 }
-
-afterEach(() => vi.unstubAllGlobals());
 
 it("shows actual dues, combined instalments and the annual total before any selection", () => {
   const summary = renderProfile(2026);

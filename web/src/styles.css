@@ -1250,6 +1250,9 @@ td small {
   margin: 7px 0 13px;
   color: #9a7e4b;
 }
+.record-table tr[id^="payment-"]:target {
+  background-color: #fff7e8;
+}
 .back-link {
   display: flex;
   align-items: center;
