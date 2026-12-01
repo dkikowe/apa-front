@@ -67,7 +67,7 @@ export async function downloadReport(
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = reportFilename(type, filters.year);
+  a.download = reportFilename(type, filters.year, filters.region);
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

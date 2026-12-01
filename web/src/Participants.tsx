@@ -213,6 +213,9 @@ export function MemberTable({
     </div>
   );
 }
+const registrationTarget = 700;
+const formatPeople = new Intl.NumberFormat("kk-KZ");
+
 export function Participants({ membership = false }: { membership?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -257,6 +260,8 @@ export function Participants({ membership = false }: { membership?: boolean }) {
   });
   const total =
     distribution.data?.total ?? (scoped ? undefined : query.data?.total);
+  const remaining =
+    total === undefined ? undefined : Math.max(0, registrationTarget - total);
   const update = (f: FilterState) => {
     if (f.region && f.region !== filters.region) setShowDistribution(true);
     setFilters(f);
@@ -279,7 +284,7 @@ export function Participants({ membership = false }: { membership?: boolean }) {
           <Upload size={22} />
           Excel-ден қосу
         </Button>
-        <ExportButton filters={filters} />
+        {(membership || scoped) && <ExportButton filters={filters} />}
         <Button onClick={() => setAdding(true)}>
           <Plus size={20} />
           Қатысушы қосу
@@ -295,15 +300,63 @@ export function Participants({ membership = false }: { membership?: boolean }) {
         </div>
       )}
       <section className="panel">
-        {!membership && typeof total === "number" && (
-          <p className="participant-count" role="status">
-            Барлығы <strong>{total.toLocaleString("kk-KZ")} адам</strong>
-            {scoped && typeof query.data?.total === "number" && (
-              <span>
-                {" "}
-                · Сүзгі бойынша {query.data.total.toLocaleString("kk-KZ")} адам
-              </span>
+        {!membership && (
+          <section
+            className="registration-overview"
+            aria-labelledby="registration-title"
+          >
+            <h2 id="registration-title">Маңғыстау облысы бойынша тіркеу</h2>
+            <dl className="registration-counts" aria-live="polite">
+              <div>
+                <dt>Жоспар</dt>
+                <dd>{formatPeople.format(registrationTarget)} адам</dd>
+              </div>
+              <div>
+                <dt>Тіркелді</dt>
+                <dd>
+                  {total === undefined
+                    ? "—"
+                    : `${formatPeople.format(total)} адам`}
+                </dd>
+              </div>
+              <div>
+                <dt>Тіркеу қажет</dt>
+                <dd>
+                  {remaining === undefined
+                    ? "—"
+                    : `${formatPeople.format(remaining)} адам`}
+                </dd>
+              </div>
+            </dl>
+            {distribution.isError && total === undefined && (
+              <ErrorBox
+                error={distribution.error}
+                retry={() => void distribution.refetch()}
+              />
             )}
+            <div className="registration-actions">
+              <ExportButton
+                filters={{ year: filters.year }}
+                label="Облыстың толық тізімін жүктеу"
+              />
+              {scoped && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    update({ ...defaultFilters, year: filters.year });
+                    setShowDistribution(false);
+                  }}
+                >
+                  Облыстың толық тізімін көрсету
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+        {!membership && scoped && typeof query.data?.total === "number" && (
+          <p className="participant-count" role="status">
+            Сүзгі бойынша{" "}
+            <strong>{formatPeople.format(query.data.total)} адам</strong>
           </p>
         )}
         <div className="list-toolbar">

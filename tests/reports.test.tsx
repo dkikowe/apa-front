@@ -82,13 +82,18 @@ async function change(select: HTMLSelectElement, value: string) {
   });
 }
 
-async function download(type: ReportType, year: number) {
+async function download(
+  type: ReportType,
+  year: number,
+  region?: string,
+  label: string = REPORT_TITLES[type],
+) {
   const button = [...document.querySelectorAll("button")].find(
-    (el) => el.textContent?.trim() === REPORT_TITLES[type],
+    (el) => el.textContent?.trim() === label,
   );
   expect(button).toBeDefined();
   await act(async () => button!.click());
-  expect(downloads.at(-1)).toBe(reportFilename(type, year));
+  expect(downloads.at(-1)).toBe(reportFilename(type, year, region));
   const url = requests
     .filter((r) => r.pathname.startsWith("/api/reports/"))
     .at(-1)!;
@@ -107,6 +112,7 @@ it("downloads five separately named workbooks and uses the city or district for 
     (button) => !details.contains(button),
   );
   expect(primary.map((button) => button.textContent?.trim())).toEqual([
+    "Облыс бойынша қатысушылар тізімі",
     REPORT_TITLES["mangystau-oblast"],
     REPORT_TITLES["mangystau-district"],
     REPORT_TITLES.awards,
@@ -139,13 +145,33 @@ it("downloads five separately named workbooks and uses the city or district for 
     "urshyk",
     "international",
   ] as const) {
-    const params = await download(type, 2025);
+    const params = await download(type, 2025, "Ақтау");
     const expected: Record<string, string> = { year: "2025" };
     if (type !== "mangystau-oblast") expected.region = "Ақтау";
     if (type === "mangystau-district") expected.paymentCategoryId = categoryId;
     expect(Object.fromEntries(params)).toEqual(expected);
   }
-  expect(new Set(downloads).size).toBe(5);
+  expect(new Set(downloads).size).toBe(6);
+  expect(downloads.at(-1)).toContain("Ақтау қаласы");
+  const province = await download(
+    "members",
+    2025,
+    undefined,
+    "Облыс бойынша қатысушылар тізімі",
+  );
+  expect(Object.fromEntries(province)).toEqual({ year: "2025" });
+  expect(downloads.at(-1)).toContain("Маңғыстау облысы");
+  const district = await download(
+    "members",
+    2025,
+    "Ақтау",
+    "Осы аймақтағы қатысушылар тізімі",
+  );
+  expect(Object.fromEntries(district)).toEqual({
+    year: "2025",
+    region: "Ақтау",
+  });
+  expect(downloads.at(-1)).toContain("Ақтау қаласы");
 });
 
 it("downloads the latest oblast workbook on each click for the same year", async () => {
@@ -208,7 +234,7 @@ it("keeps all five previous exports in Басқа есептер and applies par
     "expense",
     "financial",
   ] as const) {
-    const params = await download(type, 2024);
+    const params = await download(type, 2024, "Жаңаөзен");
     if (type === "members" || type === "payments")
       expect(params.get("region")).toBe("Жаңаөзен");
     else expect(Object.fromEntries(params)).toEqual({ year: "2024" });

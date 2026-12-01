@@ -225,6 +225,11 @@ export function Reports() {
         aria-labelledby="mangystau-reports"
       >
         <h2 id="mangystau-reports">Маңғыстау облысы</h2>
+        <ExportButton
+          type="members"
+          filters={{ year }}
+          label="Облыс бойынша қатысушылар тізімі"
+        />
         <div className="report-option">
           <ExportButton
             type="mangystau-oblast"
@@ -257,6 +262,13 @@ export function Reports() {
             ))}
           </select>
         </Field>
+        {district && (
+          <ExportButton
+            type="members"
+            filters={rosterFilters}
+            label="Осы аймақтағы қатысушылар тізімі"
+          />
+        )}
         <div className="district-payment-report">
           <Field
             label="Аймақтық тізімдегі төлем түрі"
