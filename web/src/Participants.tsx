@@ -213,7 +213,7 @@ export function MemberTable({
     </div>
   );
 }
-const registrationTarget = 700;
+const registrationTarget = 350;
 const formatPeople = new Intl.NumberFormat("kk-KZ");
 
 export function Participants({ membership = false }: { membership?: boolean }) {
