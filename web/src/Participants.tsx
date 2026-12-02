@@ -760,7 +760,11 @@ function ParticipantProfile({ id }: { id?: string }) {
             </div>
           </dl>
           {p.identityDocumentId ? (
-            <DocumentButton documentId={p.identityDocumentId} kind="identity" />
+            <DocumentButton
+              documentId={p.identityDocumentId}
+              kind="identity"
+              attachedTo={p._id}
+            />
           ) : (
             <p className="muted">Куәлік жүктелмеген</p>
           )}
@@ -994,6 +998,7 @@ function ParticipantProfile({ id }: { id?: string }) {
                         <DocumentButton
                           documentId={pay.receiptDocumentId}
                           kind="receipt"
+                          attachedTo={pay._id}
                           compact
                         />
                       ) : !pay.receiptText ? (

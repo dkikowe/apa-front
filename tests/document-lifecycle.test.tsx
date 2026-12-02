@@ -98,8 +98,8 @@ async function type(input: HTMLInputElement, value: string) {
 }
 function fields(kind: Kind, n: string, person: string) {
   return kind === "identity"
-    ? { iin: n, firstName: person }
-    : { receiptNumber: n, payerName: person };
+    ? { iin: n, firstName: person, verifiedKind: kind }
+    : { receiptNumber: n, payerName: person, verifiedKind: kind };
 }
 function refetch(key: (string | number)[]) {
   return act(async () => {
@@ -116,6 +116,7 @@ it("saves a finished identity without sex or Latin names", async () => {
     id,
     status: "done",
     fields: {
+      verifiedKind: "identity",
       identityMrz: "blank",
       firstName: "Айгүл",
       lastName: "Абаева",
@@ -149,6 +150,30 @@ it("saves a finished identity without sex or Latin names", async () => {
   );
   expect(vi.mocked(send).mock.calls[0][1]).not.toHaveProperty("sex");
 });
+
+it.each(kinds)(
+  "blocks an unconfirmed %s upload until the selected file is removed",
+  async (kind) => {
+    const other = kind === "identity" ? "receipt" : "identity";
+    vi.mocked(api).mockResolvedValue({
+      id: "wrong-file",
+      status: "done",
+      fields: {
+        ...fields(kind, "111111111111", "Wrong type"),
+        verifiedKind: other,
+      },
+    });
+    await show(kind);
+    await file("wrong.pdf");
+    const form = controls(kind);
+    expect(form.number.value).toBe("");
+    expect(form.save.disabled).toBe(true);
+    expect(statusText()).toContain("Құжаттың түрі расталмады.");
+    await act(async () => button("Таңдалған файлды алып тастау").click());
+    expect(form.save.disabled).toBe(false);
+    expect(vi.mocked(send)).not.toHaveBeenCalled();
+  },
+);
 
 it.each(kinds)(
   "shows trusted %s checkpoints, waits through a dropped status request, keeps a manual correction and unlocks only after final duplicate checks",
@@ -367,7 +392,7 @@ it.each([false, true])(
     await show("receipt");
     await file("A");
     const form = controls("receipt");
-    expect(form.save.disabled).toBe(permanent);
+    expect(form.save.disabled).toBe(true);
     const retryButton = [...document.querySelectorAll("button")].find(
       (el) => el.textContent?.trim() === "Қайта оқу",
     );

@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
-import { Download, Eye, LoaderCircle } from "lucide-react";
-import { getDocumentFile } from "../api";
-import { Modal } from "./common";
+import { Download, Eye, LoaderCircle, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { getDocumentFile, queryClient, send } from "../api";
+import { Confirm, Modal } from "./common";
 import { Button } from "./ui/button";
 
 function DocumentViewer({
   id,
   title,
+  kind,
+  attachedTo,
   onClose,
 }: {
   id: string;
   title: string;
+  kind: "identity" | "receipt";
+  attachedTo?: string;
   onClose: () => void;
 }) {
   const [file, setFile] = useState<{
@@ -19,6 +24,7 @@ function DocumentViewer({
     name: string;
   }>();
   const [error, setError] = useState("");
+  const [removeOpener, setRemoveOpener] = useState<HTMLElement>();
   useEffect(() => {
     const controller = new AbortController();
     let objectUrl: string | undefined;
@@ -53,18 +59,29 @@ function DocumentViewer({
           <LoaderCircle className="spin" size={24} /> Құжат жүктелуде…
         </p>
       )}
+      <div className="document-actions">
+        {file && (
+          <Button asChild>
+            <a href={file.url} download={file.name}>
+              <Download size={22} /> Жүктеп алу
+            </a>
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onClose}>
+          Жабу
+        </Button>
+        {attachedTo && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={(event) => setRemoveOpener(event.currentTarget)}
+          >
+            <Trash2 size={18} /> Файлды алып тастау
+          </Button>
+        )}
+      </div>
       {file && (
         <>
-          <div className="document-actions">
-            <Button asChild>
-              <a href={file.url} download={file.name}>
-                <Download size={22} /> Жүктеп алу
-              </a>
-            </Button>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Жабу
-            </Button>
-          </div>
           <p className="small-note">
             Құжат көрінбесе, «Жүктеп алу» батырмасын басыңыз.
           </p>
@@ -81,16 +98,41 @@ function DocumentViewer({
           </div>
         </>
       )}
+      {removeOpener && attachedTo && (
+        <Confirm
+          title="Тіркелген файлды алып тастау керек пе?"
+          description={
+            kind === "identity"
+              ? "Қатысушының карточкасы мен мәліметтері сақталады."
+              : "Төлем, оның сомасы және чек нөмірі сақталады."
+          }
+          confirmLabel="Файлды алып тастау"
+          opener={removeOpener}
+          onClose={() => setRemoveOpener(undefined)}
+          onConfirm={async () => {
+            await send(
+              `/documents/${id}/attachment`,
+              { kind, recordId: attachedTo },
+              "DELETE",
+            );
+            await queryClient.invalidateQueries({ queryKey: ["participant"] });
+            toast.success("Файл алып тасталды.");
+            onClose();
+          }}
+        />
+      )}
     </Modal>
   );
 }
 export function DocumentButton({
   documentId,
   kind,
+  attachedTo,
   compact = false,
 }: {
   documentId: string;
   kind: "identity" | "receipt";
+  attachedTo?: string;
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -111,6 +153,8 @@ export function DocumentButton({
           key={documentId}
           id={documentId}
           title={title}
+          kind={kind}
+          attachedTo={attachedTo}
           onClose={() => setOpen(false)}
         />
       )}

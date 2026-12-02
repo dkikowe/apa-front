@@ -196,7 +196,7 @@ it("rejects conflicting or unnumbered WhatsApp text without altering the selecte
   const file = {
     id: "A",
     status: "done",
-    fields: { amount: 160000, receiptNumber: "QR915" },
+    fields: { amount: 160000, receiptNumber: "QR915", verifiedKind: "receipt" },
   };
   vi.mocked(api).mockResolvedValue(file);
   vi.mocked(send)
@@ -283,6 +283,7 @@ it("reopens a text-only payment, preserving its corrected payer while replacing 
       amount: 120000,
       receiptNumber: "FILE-B",
       payerName: "File payer",
+      verifiedKind: "receipt",
     },
   };
   vi.mocked(api).mockImplementation(async (url) =>
@@ -322,9 +323,9 @@ it.each(["identity", "receipt"] as const)(
       ? { documentNumber: "987654321", issuedBy: "SECOND AUTHORITY" }
       : { amount: 200000, receiptNumber: "C-86", payerName: "Second payer" };
     const jobs = {
-      A: { id: "A", status: "done", fields: read },
+      A: { id: "A", status: "done", fields: { ...read, verifiedKind: kind } },
       B: { id: "B", status: "failed", fields: {}, error: "Unreadable B" },
-      C: { id: "C", status: "done", fields: reread },
+      C: { id: "C", status: "done", fields: { ...reread, verifiedKind: kind } },
     };
     vi.mocked(api).mockImplementation(async (url, options) => {
       if (url === "/documents")
@@ -423,7 +424,11 @@ it("ignores a late result after cancellation and lets the next participant reope
   const job = {
     id: "same",
     status: "done",
-    fields: { amount: 160000, receiptNumber: "TEST-91" },
+    fields: {
+      amount: 160000,
+      receiptNumber: "TEST-91",
+      verifiedKind: "receipt",
+    },
   };
   let finish!: (job: unknown) => void;
   const pending = new Promise((resolve) => {

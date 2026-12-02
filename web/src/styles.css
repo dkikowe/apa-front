@@ -3155,6 +3155,9 @@ select,
   object-fit: contain;
 }
 .uploaded-document-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
 }
 

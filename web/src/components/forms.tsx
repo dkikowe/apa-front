@@ -206,7 +206,7 @@ export function ParticipantForm({
                 form.setValue(key, "", { shouldValidate: true });
               autoFilled.current.clear();
             }
-            form.setValue("identityDocumentId", id);
+            form.setValue("identityDocumentId", id || undefined);
           }}
           onFields={applyIdentityFields}
         />
@@ -611,7 +611,6 @@ export function PaymentForm({
           onBlocked={setBlocked}
           initialDocumentId={payment?.receiptDocumentId || ""}
           disabled={busy || readingText || savedTextEvidence.isLoading}
-          replacingRecognizedText={!!data.receiptText}
           onUploading={setUploading}
           onDocument={(id, previous) => {
             if (id === data.receiptDocumentId) return;
@@ -633,7 +632,7 @@ export function PaymentForm({
               ...fromText,
               ...changes?.clear,
               receiptText: "",
-              receiptDocumentId: id,
+              receiptDocumentId: id || undefined,
             }));
             setDuplicate(null);
           }}

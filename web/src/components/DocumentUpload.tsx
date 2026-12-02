@@ -28,7 +28,6 @@ export function DocumentUpload({
   onUploading,
   disabled = false,
   allowSavedEdits = false,
-  replacingRecognizedText = false,
   initialDocumentId = "",
   onBlocked,
 }: {
@@ -38,7 +37,6 @@ export function DocumentUpload({
   onUploading?: (uploading: boolean) => void;
   disabled?: boolean;
   allowSavedEdits?: boolean;
-  replacingRecognizedText?: boolean;
   initialDocumentId?: string;
   onBlocked?: (blocked: boolean) => void;
 }) {
@@ -61,7 +59,6 @@ export function DocumentUpload({
     [error, setError] = useState(""),
     [rejectedReplacement, setRejectedReplacement] = useState(false),
     [uploadConflict, setUploadConflict] = useState<any>(null);
-  const replacedRecognizedDocument = useRef(false);
   const existingAttachment = !!id && id === originalAttachment.current;
   const jobKey = existingAttachment ? ["ocr", id, "attached"] : ["ocr", id];
   const job = useQuery({
@@ -102,12 +99,13 @@ export function DocumentUpload({
       ["queued", "processing"].includes(current.status);
     if (current.status !== "done" && !checkpoint) return;
     const fields = current.fields || {};
+    if (!existingAttachment && fields.verifiedKind !== kind) return;
     const stamp = JSON.stringify([id, fields]);
     if (applied.current === stamp) return;
     applied.current = stamp;
     lastApplied.current = { id, fields };
     callbacks.current.onFields(fields, existingAttachment);
-  }, [id, current, existingAttachment, uploading]);
+  }, [id, kind, current, existingAttachment, uploading]);
   const nextRead =
     current?.status === "queued" && current.recoveryHasCheckpoint
       ? Date.parse(current.nextReadAt ?? "")
@@ -122,15 +120,16 @@ export function DocumentUpload({
     (!checkingAttachment && job.data?.status === "duplicate"
       ? job.data.duplicate || { message: job.data.error }
       : null);
+  const unverified =
+    !existingAttachment &&
+    current?.status === "done" &&
+    current.fields?.verifiedKind !== kind;
   const blocked =
     !!conflict ||
     !!accessError ||
     rejectedReplacement ||
-    failedAttachmentBlocksSave(
-      current,
-      id === initialDocumentId,
-      replacedRecognizedDocument.current,
-    );
+    unverified ||
+    failedAttachmentBlocksSave(current, id === initialDocumentId);
   useEffect(() => {
     callbacks.current.onBlocked?.(blocked);
   }, [blocked]);
@@ -139,13 +138,9 @@ export function DocumentUpload({
     originalFields?: Record<string, string | number>,
   ) {
     const replacing = !!id && nextId !== id;
-    if (nextId !== id && replacingRecognizedText)
-      replacedRecognizedDocument.current = true;
     let previous: PreviousAttachment | undefined;
     if (replacing) {
       const recognized = lastApplied.current?.id === id;
-      if (id === initialDocumentId || recognized)
-        replacedRecognizedDocument.current = true;
       previous = recognized
         ? lastApplied.current
         : { id, fields: id === initialDocumentId ? originalFields || {} : {} };
@@ -190,15 +185,17 @@ export function DocumentUpload({
                   ? kind === "identity"
                     ? "Куәлік оқылуда. Оқылмаған деректер қайта тексеріледі…"
                     : "Чек оқылуда. Оқылмаған деректер қайта тексеріледі…"
-                  : current?.status === "done"
-                    ? missingFields.length
-                      ? "Құжаттан оқылған деректер төменде көрсетілді."
-                      : "Құжат оқылды. Төмендегі мәліметтерді тексеріңіз."
-                    : current?.status === "duplicate"
-                      ? ""
-                      : current?.status === "failed"
-                        ? current.error
-                        : "PDF, JPG немесе PNG · 15 МБ-қа дейін"}
+                  : unverified
+                    ? "Құжаттың түрі расталмады. Файлды қайта жүктеңіз."
+                    : current?.status === "done"
+                      ? missingFields.length
+                        ? "Құжаттан оқылған деректер төменде көрсетілді."
+                        : "Құжат оқылды. Төмендегі мәліметтерді тексеріңіз."
+                      : current?.status === "duplicate"
+                        ? ""
+                        : current?.status === "failed"
+                          ? current.error
+                          : "PDF, JPG немесе PNG · 15 МБ-қа дейін"}
         </p>
         <input
           ref={input}
@@ -339,7 +336,28 @@ export function DocumentUpload({
         )}
         {id && (
           <div className="uploaded-document-action">
-            <DocumentButton documentId={id} kind={kind} compact />
+            {(existingAttachment || current?.fields?.verifiedKind === kind) && (
+              <DocumentButton documentId={id} kind={kind} compact />
+            )}
+            {id !== initialDocumentId && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={disabled || uploading}
+                onClick={() => {
+                  setError("");
+                  setRejectedReplacement(false);
+                  setUploadConflict(null);
+                  originalAttachment.current = initialDocumentId;
+                  refreshed.current = "";
+                  applied.current = "";
+                  selectDocument(initialDocumentId);
+                }}
+              >
+                Таңдалған файлды алып тастау
+              </Button>
+            )}
           </div>
         )}
         {(error || accessError) && (

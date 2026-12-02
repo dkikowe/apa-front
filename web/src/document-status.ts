@@ -21,15 +21,8 @@ export type PreviousAttachment = {
 export function failedAttachmentBlocksSave(
   job: OcrStatus | undefined,
   sameSavedAttachment: boolean,
-  replacedRecognizedDocument: boolean,
 ) {
-  return (
-    job?.status === "failed" &&
-    !sameSavedAttachment &&
-    (job.wrongDocumentKind === true ||
-      job.permanentReadFailure === true ||
-      replacedRecognizedDocument)
-  );
+  return job?.status === "failed" && !sameSavedAttachment;
 }
 
 export function previousAttachmentChanges(
