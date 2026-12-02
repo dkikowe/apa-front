@@ -68,6 +68,16 @@ export async function downloadReport(
   const a = document.createElement("a");
   a.href = url;
   a.download = reportFilename(type, filters.year, filters.region);
+  const encodedFilename = /filename\*=UTF-8''([^;]+)/i.exec(
+    res.headers.get("Content-Disposition") || "",
+  )?.[1];
+  if (encodedFilename) {
+    try {
+      a.download = decodeURIComponent(encodedFilename);
+    } catch {
+      // Keep the local filename if a proxy sent a malformed header.
+    }
+  }
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

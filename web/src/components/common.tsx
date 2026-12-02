@@ -374,18 +374,20 @@ export function ExportButton({
   filters,
   label = "Excel жүктеу",
   descriptionId,
+  disabled = false,
 }: {
   type?: ReportType;
   filters: Record<string, any>;
   label?: string;
   descriptionId?: string;
+  disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
       variant="outline"
       aria-describedby={descriptionId}
-      disabled={busy}
+      disabled={busy || disabled}
       onClick={async () => {
         setBusy(true);
         try {

@@ -16,6 +16,7 @@ import {
   vi,
 } from "vitest";
 import {
+  MANGYSTAU_LIST_TITLE,
   REPORT_TITLES,
   reportFilename,
   type ReportType,
@@ -44,6 +45,23 @@ beforeEach(async () => {
         : Response.json({
             items: [{ _id: categoryId, name: "Көрме жарнасы", amount: 560000 }],
           });
+    }
+    if (url.startsWith("/api/reports/event-payments?")) {
+      const year = new URL(url, "http://localhost").searchParams.get("year")!;
+      return new Response(new Blob(["workbook"]), {
+        headers: {
+          "Content-Disposition":
+            "attachment; filename*=UTF-8''" +
+            encodeURIComponent(
+              reportFilename(
+                "event-payments",
+                year,
+                undefined,
+                "Көрме жарнасы",
+              ),
+            ),
+        },
+      });
     }
     return url.startsWith("/api/participants?")
       ? Response.json({ total: 2 })
@@ -87,13 +105,14 @@ async function download(
   year: number,
   region?: string,
   label: string = REPORT_TITLES[type],
+  event?: string,
 ) {
   const button = [...document.querySelectorAll("button")].find(
     (el) => el.textContent?.trim() === label,
   );
   expect(button).toBeDefined();
   await act(async () => button!.click());
-  expect(downloads.at(-1)).toBe(reportFilename(type, year, region));
+  expect(downloads.at(-1)).toBe(reportFilename(type, year, region, event));
   const url = requests
     .filter((r) => r.pathname.startsWith("/api/reports/"))
     .at(-1)!;
@@ -102,76 +121,91 @@ async function download(
   return url.searchParams;
 }
 
-it("downloads five separately named workbooks and uses the city or district for the four lists while keeping the oblast report province-wide", async () => {
-  const details = document.querySelector("details")!;
+const districtLabel = "Ауданның немесе қаланың тізімін жүктеу";
+const eventLabel = "Іс-шараның Excel есебін жүктеу";
+
+it("keeps the province lists separate and always exports a single selected city or district", async () => {
+  const details = document.querySelector(
+    ".other-reports",
+  ) as HTMLDetailsElement;
   expect(details.open).toBe(false);
   expect(requests.map((req) => req.pathname)).toEqual([
     "/api/payment-categories",
   ]);
-  const primary = [...document.querySelectorAll("button")].filter(
-    (button) => !details.contains(button),
-  );
-  expect(primary.map((button) => button.textContent?.trim())).toEqual([
-    "Облыс бойынша қатысушылар тізімі",
-    REPORT_TITLES["mangystau-oblast"],
-    REPORT_TITLES["mangystau-district"],
-    REPORT_TITLES.awards,
-    REPORT_TITLES.urshyk,
-    REPORT_TITLES.international,
-  ]);
+  const districtSection = document.querySelector(
+    '[aria-labelledby="district-reports"]',
+  )!;
+  const cities = districtSection.querySelector("select")!;
+  const downloadButton = districtSection.querySelector("button")!;
+  expect(cities.options).toHaveLength(8);
+  expect(downloadButton.disabled).toBe(true);
   await change(
     document.querySelector('select[aria-label="Есеп жылы"]')!,
     "2025",
   );
-  const defaults = await download("mangystau-district", 2025);
-  expect(Object.fromEntries(defaults)).toEqual({ year: "2025" });
-  const kinds = document.querySelector<HTMLSelectElement>(
-    ".district-payment-report select",
-  )!;
+  await change(cities, "Ақтау");
+  const allDistrictPayments = await download(
+    "mangystau-district",
+    2025,
+    "Ақтау",
+    districtLabel,
+  );
+  expect(Object.fromEntries(allDistrictPayments)).toEqual({
+    year: "2025",
+    region: "Ақтау",
+  });
+  const kinds = districtSection.querySelectorAll("select")[1];
   expect([...kinds.options].map((option) => option.text)).toEqual([
-    "Барлық қосымша төлемдер",
+    "Барлық төлемдер",
     "Көрме жарнасы",
   ]);
   await change(kinds, categoryId);
-  const cities = document.querySelector<HTMLSelectElement>(
-    'section[aria-label="Аймақтық және атаулы тізімдер"] select',
-  )!;
-  expect(cities.options).toHaveLength(8);
-  await change(cities, "Ақтау");
-  for (const type of [
-    "mangystau-oblast",
+  const filtered = await download(
     "mangystau-district",
-    "awards",
-    "urshyk",
-    "international",
-  ] as const) {
-    const params = await download(type, 2025, "Ақтау");
-    const expected: Record<string, string> = { year: "2025" };
-    if (type !== "mangystau-oblast") expected.region = "Ақтау";
-    if (type === "mangystau-district") expected.paymentCategoryId = categoryId;
-    expect(Object.fromEntries(params)).toEqual(expected);
-  }
-  expect(new Set(downloads).size).toBe(6);
-  expect(downloads.at(-1)).toContain("Ақтау қаласы");
+    2025,
+    "Ақтау",
+    districtLabel,
+  );
+  expect(Object.fromEntries(filtered)).toEqual({
+    year: "2025",
+    region: "Ақтау",
+    paymentCategoryId: categoryId,
+  });
+  await change(cities, "Жаңаөзен");
+  const nextDistrict = await download(
+    "mangystau-district",
+    2025,
+    "Жаңаөзен",
+    districtLabel,
+  );
+  expect(Object.fromEntries(nextDistrict)).toEqual({
+    year: "2025",
+    region: "Жаңаөзен",
+  });
+  expect(downloads.at(-1)).toContain("Жаңаөзен қаласы");
+
   const province = await download(
     "members",
     2025,
     undefined,
-    "Облыс бойынша қатысушылар тізімі",
+    MANGYSTAU_LIST_TITLE,
   );
   expect(Object.fromEntries(province)).toEqual({ year: "2025" });
-  expect(downloads.at(-1)).toContain("Маңғыстау облысы");
-  const district = await download(
-    "members",
-    2025,
-    "Ақтау",
-    "Осы аймақтағы қатысушылар тізімі",
-  );
-  expect(Object.fromEntries(district)).toEqual({
-    year: "2025",
-    region: "Ақтау",
-  });
-  expect(downloads.at(-1)).toContain("Ақтау қаласы");
+  const income = await download("mangystau-oblast", 2025);
+  expect(Object.fromEntries(income)).toEqual({ year: "2025" });
+  const special = document.querySelector<HTMLSelectElement>(
+    '[aria-labelledby="special-rosters"] select',
+  )!;
+  expect(special.value).toBe("");
+  await change(special, "Ақтау");
+  for (const type of ["awards", "urshyk", "international"] as const) {
+    const params = await download(type, 2025, "Ақтау");
+    expect(Object.fromEntries(params)).toEqual({
+      year: "2025",
+      region: "Ақтау",
+    });
+  }
+  expect(document.body.textContent).not.toContain("Жынысы");
 });
 
 it("downloads the latest oblast workbook on each click for the same year", async () => {
@@ -241,33 +275,46 @@ it("keeps all five previous exports in Басқа есептер and applies par
   }
 });
 
-it("can download every additional payment when categories are unavailable and retry the category list", async () => {
-  const kinds = document.querySelector<HTMLSelectElement>(
-    ".district-payment-report select",
-  )!;
-  await change(kinds, categoryId);
-  failCategories = true;
-  await act(async () => {
-    await queryClient.resetQueries({ queryKey: ["payment-categories"] });
-  });
-  const error = document.querySelector('[role="alert"]')!;
-  expect(error.textContent).toContain("Төлем түрлері жүктелмеді");
-  expect(kinds.disabled).toBe(true);
-  expect(kinds.value).toBe("");
-  expect(kinds.options[0].text).toBe("Барлық қосымша төлемдер");
+it("downloads one event by category with the event name and keeps district reports available when categories fail", async () => {
+  const section = document.querySelector('[aria-labelledby="event-reports"]')!;
+  const picker = section.querySelector("select")!;
+  expect(section.querySelector("button")!.disabled).toBe(true);
+  await change(picker, categoryId);
   const year = Number(
     document.querySelector<HTMLSelectElement>('select[aria-label="Есеп жылы"]')!
       .value,
   );
+  const event = await download(
+    "event-payments",
+    year,
+    undefined,
+    eventLabel,
+    "Көрме жарнасы",
+  );
+  expect(Object.fromEntries(event)).toEqual({
+    year: String(year),
+    paymentCategoryId: categoryId,
+  });
+
+  failCategories = true;
+  await act(async () => {
+    await queryClient.resetQueries({ queryKey: ["payment-categories"] });
+  });
+  const error = section.querySelector('[role="alert"]')!;
+  expect(error.textContent).toContain("Төлем түрлері жүктелмеді");
+  expect(picker.disabled).toBe(true);
+  expect(picker.value).toBe("");
+  await change(
+    document.querySelector('[aria-labelledby="district-reports"] select')!,
+    "Ақтау",
+  );
   expect(
-    Object.fromEntries(await download("mangystau-district", year)),
-  ).toEqual({ year: String(year) });
+    Object.fromEntries(
+      await download("mangystau-district", year, "Ақтау", districtLabel),
+    ),
+  ).toEqual({ year: String(year), region: "Ақтау" });
   failCategories = false;
   await act(async () => error.querySelector("button")!.click());
-  expect(document.querySelector('[role="alert"]')).toBeNull();
-  expect(kinds.disabled).toBe(false);
-  await change(kinds, categoryId);
-  expect(
-    (await download("mangystau-district", year)).get("paymentCategoryId"),
-  ).toBe(categoryId);
+  expect(section.querySelector('[role="alert"]')).toBeNull();
+  expect(picker.disabled).toBe(false);
 });

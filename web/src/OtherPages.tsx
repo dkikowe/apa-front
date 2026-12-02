@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api, queryClient, qs } from "./api";
 import { money, REGIONS } from "../../shared/domain";
 import { regionLabel } from "../../shared/locations";
-import { REPORT_TITLES } from "../../shared/report-names";
+import { MANGYSTAU_LIST_TITLE, REPORT_TITLES } from "../../shared/report-names";
 import { Button } from "./components/ui/button";
 import {
   PageHeading,
@@ -202,16 +202,45 @@ export function FinancePage() {
     </>
   );
 }
+function ReportRegionSelect({
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (region: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{placeholder}</option>
+        {REGIONS.map((region) => (
+          <option key={region} value={region}>
+            {regionLabel(region)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
 export function Reports() {
   const [year, setYear] = useState(defaultFilters.year);
   const [district, setDistrict] = useState("");
-  const [paymentCategoryId, setPaymentCategoryId] = useState("");
+  const [districtCategoryId, setDistrictCategoryId] = useState("");
+  const [rosterRegion, setRosterRegion] = useState("");
+  const [eventCategoryId, setEventCategoryId] = useState("");
   const categories = usePaymentCategories();
-  const selectedCategory = categories.data?.items.find(
-    (category) => category._id === paymentCategoryId,
+  const selectedDistrictCategory = categories.data?.items.find(
+    (category) => category._id === districtCategoryId,
+  );
+  const selectedEvent = categories.data?.items.find(
+    (category) => category._id === eventCategoryId,
   );
   const [showOther, setShowOther] = useState(false);
-  const rosterFilters = { year, region: district };
+  const rosterFilters = { year, region: rosterRegion };
   return (
     <>
       <PageHeading
@@ -228,7 +257,7 @@ export function Reports() {
         <ExportButton
           type="members"
           filters={{ year }}
-          label="Облыс бойынша қатысушылар тізімі"
+          label={MANGYSTAU_LIST_TITLE}
         />
         <div className="report-option">
           <ExportButton
@@ -238,79 +267,67 @@ export function Reports() {
             descriptionId="oblast-content"
           />
           <p id="oblast-content">
-            Есептің басында мүшелік жарнаға және әр қосымша төлем түріне түскен
-            сома көрсетіледі. «Қатысушылар» парағында аты-жөні, туған күні мен
-            телефоны бар. Осы парақта да, «Төлемдер» парағында да әр чектің
-            сомасы, күні мен уақыты бір ұяшықта көрсетіледі.
+            Мүшелік жарналар, қосымша төлемдер және өзге кірістер. Әр төлемнің
+            сомасы, күні мен уақыты көрсетіледі.
           </p>
         </div>
       </section>
       <section
         className="panel report-choices"
-        aria-label="Аймақтық және атаулы тізімдер"
+        aria-labelledby="district-reports"
       >
-        <Field label="Аймақтық және атаулы тізімдерге кіретін қала немесе аудан">
-          <select
-            value={district}
-            onChange={(event) => setDistrict(event.target.value)}
-          >
-            <option value="">Барлық қала мен аудан</option>
-            {REGIONS.map((region) => (
-              <option key={region} value={region}>
-                {regionLabel(region)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {district && (
-          <ExportButton
-            type="members"
-            filters={rosterFilters}
-            label="Осы аймақтағы қатысушылар тізімі"
-          />
-        )}
-        <div className="district-payment-report">
-          <Field
-            label="Аймақтық тізімдегі төлем түрі"
-            hint="5 600 ₸ төлемі бөлек тіркелсе, оның атауын таңдаңыз."
-          >
-            <select
-              value={selectedCategory?._id || ""}
-              onChange={(event) => setPaymentCategoryId(event.target.value)}
-              disabled={!categories.data?.items.length}
-            >
-              <option value="">Барлық қосымша төлемдер</option>
-              {categories.data?.items.map((category) => (
-                <option key={category._id} value={category._id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {categories.isError && (
-            <div className="report-category-error" role="alert">
-              <p>
-                Төлем түрлері жүктелмеді. Барлық қосымша төлемдер бойынша
-                тізімді жүктей аласыз.
-              </p>
-              <Button
-                variant="outline"
-                onClick={() => void categories.refetch()}
-                disabled={categories.isFetching}
+        <h2 id="district-reports">{REPORT_TITLES["mangystau-district"]}</h2>
+        <ReportRegionSelect
+          label="Қала немесе аудан"
+          placeholder="Қаланы немесе ауданды таңдаңыз"
+          value={district}
+          onChange={(region) => {
+            setDistrict(region);
+            setDistrictCategoryId("");
+          }}
+        />
+        {district && !!categories.data?.items.length && (
+          <details className="report-payment-filter">
+            <summary>
+              {selectedDistrictCategory?.name || "Төлем түрі бойынша сүзу"}
+            </summary>
+            <Field label="Ауданның немесе қаланың төлем түрі">
+              <select
+                value={selectedDistrictCategory?._id || ""}
+                onChange={(event) => setDistrictCategoryId(event.target.value)}
               >
-                Төлем түрлерін қайта жүктеу
-              </Button>
-            </div>
-          )}
-          <ExportButton
-            type="mangystau-district"
-            filters={{
-              ...rosterFilters,
-              paymentCategoryId: selectedCategory?._id,
-            }}
-            label={REPORT_TITLES["mangystau-district"]}
-          />
-        </div>
+                <option value="">Барлық төлемдер</option>
+                {categories.data.items.map((category) => (
+                  <option key={category._id} value={category._id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </details>
+        )}
+        <ExportButton
+          type="mangystau-district"
+          filters={{
+            year,
+            region: district,
+            paymentCategoryId: selectedDistrictCategory?._id,
+          }}
+          label="Ауданның немесе қаланың тізімін жүктеу"
+          disabled={!district}
+        />
+      </section>
+      <section
+        className="panel report-choices"
+        aria-labelledby="special-rosters"
+      >
+        <h2 id="special-rosters">Арнайы тізімдер</h2>
+        <ReportRegionSelect
+          label="Арнайы тізімге кіретін қала немесе аудан"
+          placeholder="Бүкіл Маңғыстау облысы"
+          value={rosterRegion}
+          onChange={setRosterRegion}
+        />
         <ExportButton
           type="awards"
           filters={rosterFilters}
@@ -338,9 +355,43 @@ export function Reports() {
           />
           <p id="international-content">
             Қатысушының аты-жөні, туған күні және жеке куәлік деректері.
-            «Жынысы» бағанында барлығына «Әйел» деп жазылады.
           </p>
         </div>
+      </section>
+      <section className="panel report-choices" aria-labelledby="event-reports">
+        <h2 id="event-reports">Іс-шаралар</h2>
+        <Field label="Іс-шараның төлем түрі">
+          <select
+            value={selectedEvent?._id || ""}
+            onChange={(event) => setEventCategoryId(event.target.value)}
+            disabled={!categories.data?.items.length}
+          >
+            <option value="">Төлем түрін таңдаңыз</option>
+            {categories.data?.items.map((category) => (
+              <option key={category._id} value={category._id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {categories.isError && (
+          <div className="report-category-error" role="alert">
+            <p>Төлем түрлері жүктелмеді.</p>
+            <Button
+              variant="outline"
+              onClick={() => void categories.refetch()}
+              disabled={categories.isFetching}
+            >
+              Төлем түрлерін қайта жүктеу
+            </Button>
+          </div>
+        )}
+        <ExportButton
+          type="event-payments"
+          filters={{ year, paymentCategoryId: selectedEvent?._id }}
+          label="Іс-шараның Excel есебін жүктеу"
+          disabled={!selectedEvent}
+        />
       </section>
       <details
         className="panel other-reports"

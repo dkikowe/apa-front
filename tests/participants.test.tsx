@@ -58,7 +58,6 @@ it.each(["", "123456789012345678901234"])(
         expect(write.mock.calls.map(([key, value]) => [key, value])).toEqual([
           ["issuedBy", "ҚР ІШКІ ІСТЕР МИНИСТРЛІГІ"],
           ["expiryDate", "2030-05-09"],
-          ["sex", "ӘЙЕЛ"],
           ["citizenship", "ҚАЗАҚСТАН"],
           ["birthplace", "МАҢҒЫСТАУ ОБЛЫСЫ"],
         ]);
@@ -91,7 +90,7 @@ it.each([
       </QueryClientProvider>,
     );
     expect(html).toContain(`<dt>Кім берді</dt><dd>${issuerLabel}</dd>`);
-    expect(html).toContain("<dt>Жынысы</dt><dd>ӘЙЕЛ</dd>");
+    expect(html).not.toContain("Жынысы");
     expect(html).toContain("<dt>Азаматтығы</dt><dd>ҚАЗАҚСТАН</dd>");
     expect(html).toContain("<dt>Туған жері</dt><dd>МАҢҒЫСТАУ ОБЛЫСЫ</dd>");
     expect(html).toContain(`<dt>Жарамдылық мерзімі</dt><dd>10.05.2020 — ${expiryLabel}</dd>`);

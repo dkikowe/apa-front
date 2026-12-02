@@ -67,7 +67,6 @@ export function ParticipantForm({
       iin: "",
       documentNumber: "",
       issuedBy: "",
-      sex: "",
       citizenship: "",
       birthplace: "",
       issueDate: "",
@@ -309,15 +308,8 @@ export function ParticipantForm({
                     }
                     inputMode={key === "iin" ? "numeric" : undefined}
                     maxLength={
-                      key === "iin"
-                        ? 12
-                        : key === "issuedBy"
-                          ? 200
-                          : key === "sex"
-                            ? 40
-                            : undefined
+                      key === "iin" ? 12 : key === "issuedBy" ? 200 : undefined
                     }
-                    placeholder={key === "sex" ? "Көрсетілмеген" : undefined}
                     {...form.register(key)}
                   />
                 </Field>

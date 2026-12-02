@@ -130,7 +130,8 @@ it("saves a finished identity without sex or Latin names", async () => {
   vi.mocked(send).mockResolvedValue({});
   await show("identity");
   await file("identity.pdf");
-  expect(statusText()).toContain("Жынысы туралы мәлімет табылмады.");
+  expect(statusText()).toContain("Құжат оқылды.");
+  expect(document.querySelector('[name="sex"]')).toBeNull();
   expect(controls("identity").save.disabled).toBe(false);
   await act(async () =>
     document
@@ -143,10 +144,10 @@ it("saves a finished identity without sex or Latin names", async () => {
       identityDocumentId: id,
       firstName: "Айгүл",
       iin: "000123456789",
-      sex: "",
     }),
     "POST",
   );
+  expect(vi.mocked(send).mock.calls[0][1]).not.toHaveProperty("sex");
 });
 
 it.each(kinds)(
