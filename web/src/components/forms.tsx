@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Check } from "lucide-react";
 import {
   participantSchema,
+  DEFAULT_REGISTRATION_GROUP,
+  REGISTRATION_GROUPS,
   IDENTITY_FIELDS,
   OPTIONAL_IDENTITY_FIELDS,
   invalidIdentityFields,
@@ -72,6 +74,8 @@ export function ParticipantForm({
       issueDate: "",
       expiryDate: "",
       ...savedValues,
+      registrationGroup:
+        savedValues.registrationGroup ?? DEFAULT_REGISTRATION_GROUP,
     },
   });
   // Capture the version the user actually opened. Background refetches
@@ -146,7 +150,12 @@ export function ParticipantForm({
                       previousValues: Object.fromEntries(
                         Object.keys(values).map((key) => [
                           key,
-                          String(openedParticipant.current?.[key] ?? ""),
+                          String(
+                            openedParticipant.current?.[key] ??
+                              (key === "registrationGroup"
+                                ? DEFAULT_REGISTRATION_GROUP
+                                : ""),
+                          ),
                         ]),
                       ),
                     }
@@ -211,6 +220,18 @@ export function ParticipantForm({
           onFields={applyIdentityFields}
         />
         <div className="form-section-label">Қатысушы туралы</div>
+        <Field
+          label="Тіркеу тобы"
+          error={form.formState.errors.registrationGroup?.message as string}
+        >
+          <select {...form.register("registrationGroup")}>
+            {Object.entries(REGISTRATION_GROUPS).map(([group, { label }]) => (
+              <option key={group} value={group}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
         <div className="form-grid">
           {[
             ["lastName", "Тегі"],

@@ -983,17 +983,40 @@ td small {
   margin: 0 0 0.8rem;
 }
 
-.registration-counts {
+.registration-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 0.5rem;
-  margin: 0 0 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.8rem;
+  margin-bottom: 0.9rem;
+}
+
+.registration-group {
+  padding: 0.8rem 1rem;
+  border: 1px solid #d8e6db;
+  border-radius: 0.65rem;
+  background: #edf5ef;
+}
+
+.registration-group h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.2rem;
+}
+
+.registration-counts {
+  margin: 0;
 }
 
 .registration-counts div {
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.5rem;
-  background: #edf5ef;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.6rem;
+  padding: 0.3rem 0;
+}
+
+.registration-counts div + div {
+  border-top: 1px solid #d8e6db;
 }
 
 .registration-counts dd {

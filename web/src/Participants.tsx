@@ -25,6 +25,9 @@ import { api, qs, send, queryClient } from "./api";
 import {
   money,
   paymentCategoryLabel,
+  DEFAULT_REGISTRATION_GROUP,
+  REGISTRATION_GROUPS,
+  type RegistrationGroup,
   AGE_LABELS,
   RECEIPT_TYPES,
   FEE,
@@ -213,8 +216,9 @@ export function MemberTable({
     </div>
   );
 }
-const registrationTarget = 350;
 const formatPeople = new Intl.NumberFormat("kk-KZ");
+const formatRegistrationCount = (count?: number) =>
+  count === undefined ? "—" : `${formatPeople.format(count)} адам`;
 
 export function Participants({ membership = false }: { membership?: boolean }) {
   const navigate = useNavigate();
@@ -249,6 +253,7 @@ export function Participants({ membership = false }: { membership?: boolean }) {
     queryFn: () =>
       api("/participants/distribution") as Promise<{
         total: number;
+        registrationCounts: Record<RegistrationGroup, number>;
         rows: {
           region: string;
           ages: number[];
@@ -257,11 +262,9 @@ export function Participants({ membership = false }: { membership?: boolean }) {
         }[];
       }>,
     enabled: !membership,
+    refetchOnWindowFocus: true,
   });
-  const total =
-    distribution.data?.total ?? (scoped ? undefined : query.data?.total);
-  const remaining =
-    total === undefined ? undefined : Math.max(0, registrationTarget - total);
+  const registrationCounts = distribution.data?.registrationCounts;
   const update = (f: FilterState) => {
     if (f.region && f.region !== filters.region) setShowDistribution(true);
     setFilters(f);
@@ -306,29 +309,46 @@ export function Participants({ membership = false }: { membership?: boolean }) {
             aria-labelledby="registration-title"
           >
             <h2 id="registration-title">Маңғыстау облысы бойынша тіркеу</h2>
-            <dl className="registration-counts" aria-live="polite">
-              <div>
-                <dt>Жоспар</dt>
-                <dd>{formatPeople.format(registrationTarget)} адам</dd>
-              </div>
-              <div>
-                <dt>Тіркелді</dt>
-                <dd>
-                  {total === undefined
-                    ? "—"
-                    : `${formatPeople.format(total)} адам`}
-                </dd>
-              </div>
-              <div>
-                <dt>Тіркеу қажет</dt>
-                <dd>
-                  {remaining === undefined
-                    ? "—"
-                    : `${formatPeople.format(remaining)} адам`}
-                </dd>
-              </div>
-            </dl>
-            {distribution.isError && total === undefined && (
+            <div className="registration-groups">
+              {(Object.keys(REGISTRATION_GROUPS) as RegistrationGroup[]).map(
+                (group) => {
+                  const { label, target } = REGISTRATION_GROUPS[group];
+                  const registered = registrationCounts?.[group];
+                  const remaining =
+                    registered === undefined
+                      ? undefined
+                      : Math.max(0, target - registered);
+                  return (
+                    <section
+                      className="registration-group"
+                      aria-labelledby={`registration-${group}`}
+                      key={group}
+                    >
+                      <h3 id={`registration-${group}`}>{label}</h3>
+                      <dl className="registration-counts" aria-live="polite">
+                        <div>
+                          <dt>
+                            {group === DEFAULT_REGISTRATION_GROUP
+                              ? "Барлығы"
+                              : "Жоспар"}
+                          </dt>
+                          <dd>{formatRegistrationCount(target)}</dd>
+                        </div>
+                        <div>
+                          <dt>Тіркелді</dt>
+                          <dd>{formatRegistrationCount(registered)}</dd>
+                        </div>
+                        <div>
+                          <dt>Тіркеу қажет</dt>
+                          <dd>{formatRegistrationCount(remaining)}</dd>
+                        </div>
+                      </dl>
+                    </section>
+                  );
+                },
+              )}
+            </div>
+            {distribution.isError && !registrationCounts && (
               <ErrorBox
                 error={distribution.error}
                 retry={() => void distribution.refetch()}
@@ -682,6 +702,14 @@ function ParticipantProfile({ id }: { id?: string }) {
                 <dd>№ {p.registrationNumber}</dd>
               </div>
             )}
+            <div>
+              <dt>Тіркеу тобы</dt>
+              <dd>
+                {REGISTRATION_GROUPS[p.registrationGroup as RegistrationGroup]
+                  ?.label ??
+                  REGISTRATION_GROUPS[DEFAULT_REGISTRATION_GROUP].label}
+              </dd>
+            </div>
             <div>
               <dt>Әкесінің аты</dt>
               <dd>{p.middleName || "Әкесінің аты көрсетілмеген"}</dd>

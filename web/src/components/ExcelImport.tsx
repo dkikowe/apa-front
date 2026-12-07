@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { Upload, Check, FileDown } from "lucide-react";
 import { api, send, queryClient } from "../api";
-import { today, money } from "../../../shared/domain";
+import {
+  today,
+  money,
+  DEFAULT_REGISTRATION_GROUP,
+  REGISTRATION_GROUPS,
+  type RegistrationGroup,
+} from "../../../shared/domain";
 import { Modal, Field } from "./common";
 import { Button } from "./ui/button";
 
@@ -43,6 +49,9 @@ export function ExcelImport({ onClose }: { onClose: () => void }) {
   const [headerRow, setHeaderRow] = useState(1);
   const [year, setYear] = useState(Number(today().slice(0, 4)));
   const [paymentDate, setPaymentDate] = useState("");
+  const [registrationGroup, setRegistrationGroup] = useState<RegistrationGroup>(
+    DEFAULT_REGISTRATION_GROUP,
+  );
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -416,6 +425,25 @@ export function ExcelImport({ onClose }: { onClose: () => void }) {
               {error}
             </p>
           )}
+          {preview?.draftId && (
+            <Field label="Жаңа қатысушылардың тіркеу тобы">
+              <select
+                value={registrationGroup}
+                disabled={busy}
+                onChange={(event) =>
+                  setRegistrationGroup(event.target.value as RegistrationGroup)
+                }
+              >
+                {Object.entries(REGISTRATION_GROUPS).map(
+                  ([group, { label }]) => (
+                    <option key={group} value={group}>
+                      {label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </Field>
+          )}
           <div className="modal-actions">
             <Button variant="outline" disabled={busy} onClick={onClose}>
               Жабу
@@ -431,7 +459,7 @@ export function ExcelImport({ onClose }: { onClose: () => void }) {
                   setResult(
                     await send(
                       `/participants/import/${preview!.draftId}/commit`,
-                      {},
+                      { registrationGroup },
                     ),
                   );
                   await queryClient.invalidateQueries();
