@@ -195,20 +195,36 @@ export function DocumentUpload({
                         ? ""
                         : current?.status === "failed"
                           ? current.error
-                          : "PDF, JPG немесе PNG · 15 МБ-қа дейін"}
+                          : "PDF, JPG, PNG, WebP немесе HEIC · әр файл 15 МБ-қа дейін"}
         </p>
+        {kind === "identity" && !id && !uploading && (
+          <p>Куәліктің екі жағы бөлек суретте болса, екеуін бірге таңдаңыз.</p>
+        )}
         <input
           ref={input}
           type="file"
           disabled={disabled || uploading}
           hidden
-          accept=".pdf,.jpg,.jpeg,.png"
+          accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
+          multiple={kind === "identity"}
           onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file || disabled || uploading) return;
+            const files = Array.from(e.target.files ?? []);
+            if (!files.length || disabled || uploading) return;
             e.target.value = "";
-            if (file.size > 15 * 1024 * 1024) {
-              setError("Файл 15 МБ-тан аспауы керек.");
+            const selectionError =
+              files.length > 2 ||
+              (files.length > 1 &&
+                files.some(
+                  (file) =>
+                    file.type === "application/pdf" ||
+                    /\.pdf$/iu.test(file.name),
+                ))
+                ? "Бір PDF немесе куәліктің екі суретін таңдаңыз."
+                : files.some((file) => file.size > 15 * 1024 * 1024)
+                  ? "Әр файл 15 МБ-тан аспауы керек."
+                  : "";
+            if (selectionError) {
+              setError(selectionError);
               setRejectedReplacement(!!id);
               return;
             }
@@ -230,7 +246,7 @@ export function DocumentUpload({
               }
               const body = new FormData();
               body.append("kind", kind);
-              body.append("file", file);
+              for (const file of files) body.append("file", file);
               const result = await api("/documents", { method: "POST", body });
               if (!active.current) return;
               // A cancelled form can reuse the same ID. Replace stale cached

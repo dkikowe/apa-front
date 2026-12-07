@@ -77,16 +77,37 @@ function controls(kind: Kind) {
     choose: button(identity ? "Жеке куәлікті жүктеу" : "Төлем чегін жүктеу"),
   };
 }
-async function file(name: string) {
+async function file(...names: string[]) {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(input, "files", {
     configurable: true,
-    value: [new File(["sample"], name)],
+    value: names.map((name) => new File(["sample"], name)),
   });
   await act(async () =>
     input.dispatchEvent(new Event("change", { bubbles: true })),
   );
 }
+it("sends the two selected identity photos in a single upload", async () => {
+  vi.mocked(api).mockResolvedValue({
+    id: "two-sided",
+    status: "done",
+    fields: { verifiedKind: "identity", iin: "000123456789" },
+  });
+  await show("identity");
+  expect(
+    document.querySelector<HTMLInputElement>('input[type="file"]')?.multiple,
+  ).toBe(true);
+  await file("front.heic", "reverse.webp");
+  const upload = vi
+    .mocked(api)
+    .mock.calls.find(([path]) => path === "/documents");
+  const body = upload?.[1]?.body as FormData;
+  expect(body.get("kind")).toBe("identity");
+  expect(body.getAll("file").map((value) => (value as File).name)).toEqual([
+    "front.heic",
+    "reverse.webp",
+  ]);
+});
 async function type(input: HTMLInputElement, value: string) {
   Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,

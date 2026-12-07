@@ -86,7 +86,13 @@ export async function getDocumentFile(id: string, signal: AbortSignal) {
     `/documents/${id}`,
     { signal },
   );
-  if (!["application/pdf", "image/jpeg", "image/png"].includes(meta.mime))
+  const suffixes: Record<string, string> = {
+    "application/pdf": "pdf",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
+  if (!Object.hasOwn(suffixes, meta.mime))
     throw new Error("Құжаттың бұл түрін көрсету мүмкін емес.");
   const response = await fetch(`/api/documents/${id}/content`, {
     credentials: "same-origin",
@@ -103,8 +109,6 @@ export async function getDocumentFile(id: string, signal: AbortSignal) {
   return {
     blob: await response.blob(),
     mime: meta.mime,
-    name:
-      meta.originalName ||
-      `document-${id}.${meta.mime === "application/pdf" ? "pdf" : meta.mime === "image/png" ? "png" : "jpg"}`,
+    name: meta.originalName || `document-${id}.${suffixes[meta.mime]}`,
   };
 }
