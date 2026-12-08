@@ -1018,15 +1018,21 @@ function ParticipantProfile({ id }: { id?: string }) {
                       )}
                       {pay.method && <small>{pay.method}</small>}
                       <small>
-                        {pay.receiptNumber || "Нөмірі көрсетілмеген"}
+                        {pay.receiptNumber ||
+                          pay.sharedReceipt?.number ||
+                          "Нөмірі көрсетілмеген"}
                       </small>
                     </td>
                     <td role="cell" data-label="Чек">
-                      {pay.receiptDocumentId ? (
+                      {pay.receiptDocumentId || pay.sharedReceipt?.id ? (
                         <DocumentButton
-                          documentId={pay.receiptDocumentId}
+                          documentId={
+                            pay.receiptDocumentId || pay.sharedReceipt.id
+                          }
                           kind="receipt"
-                          attachedTo={pay._id}
+                          attachedTo={
+                            pay.receiptDocumentId ? pay._id : undefined
+                          }
                           compact
                         />
                       ) : !pay.receiptText ? (
