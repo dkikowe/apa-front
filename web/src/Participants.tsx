@@ -17,11 +17,13 @@ import {
   SlidersHorizontal,
   Check,
   Trash2,
+  MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { sortPayments } from "../../shared/payment-order";
 import { regionLabel, locationLabel } from "../../shared/locations";
 import { api, qs, send, queryClient } from "./api";
+import { birthdayWhatsAppLink } from "./birthday-whatsapp";
 import {
   money,
   paymentCategoryLabel,
@@ -582,6 +584,7 @@ function ParticipantProfile({ id }: { id?: string }) {
   if (query.isLoading) return <Loading />;
   if (query.isError) return <ErrorBox error={query.error} />;
   const p = query.data;
+  const birthdayGreeting = birthdayWhatsAppLink(p.phone, p.firstName);
   const fullName = [p.lastName, p.firstName, p.middleName]
     .filter(Boolean)
     .join(" ");
@@ -738,6 +741,20 @@ function ParticipantProfile({ id }: { id?: string }) {
                   <a href={`tel:${p.phone}`}>{p.phone}</a>
                 ) : (
                   "Көрсетілмеген"
+                )}
+                {birthdayGreeting && (
+                  <span className="profile-whatsapp">
+                    <Button asChild variant="outline">
+                      <a
+                        href={birthdayGreeting}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle size={18} aria-hidden="true" />
+                        WhatsApp-та құттықтау
+                      </a>
+                    </Button>
+                  </span>
                 )}
               </dd>
             </div>

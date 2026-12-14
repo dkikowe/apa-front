@@ -1361,6 +1361,14 @@ td small {
   margin: 0;
   color: #405449;
 }
+.profile-whatsapp {
+  display: block;
+  margin-top: 0.5rem;
+}
+.profile-whatsapp .button {
+  max-width: 100%;
+  white-space: normal;
+}
 .contribution-panel {
   padding: 0 24px 24px;
 }
